@@ -1,4 +1,4 @@
-/* Tramvaji – red vožnje (ZET Zagreb)
+/* ZG Tram/Bus – polasci ZET-a (Zagreb)
  * Vozni red: data/ (priprema GitHub svaku noć iz ZET-ovog GTFS-a)
  * Uživo: ZET GTFS-realtime preko vlastitog Workera (config.js -> rtUrl)
  * Odabiri se čuvaju samo na ovom uređaju (localStorage). */
@@ -842,7 +842,7 @@
       case 'export': {
         const code = exportCode();
         try {
-          if (navigator.share) await navigator.share({ title: 'Tramvaji – postavke', text: code });
+          if (navigator.share) await navigator.share({ title: 'ZG Tram/Bus – postavke', text: code });
           else { await navigator.clipboard.writeText(code); toast('Kod je kopiran'); }
         } catch (err) {
           if (err && err.name === 'AbortError') break;

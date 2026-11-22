@@ -1,5 +1,7 @@
-# Tramvaji – red vožnje
+# ZG Tram/Bus – polasci ZET-a
 
+
+(Na početnom zaslonu aplikacija se zove **ZG Tram/Bus**; adresa ostaje sonics7.github.io/tramvaji.)
 Web-aplikacija za iPhone i Android koja za odabrane tramvaje i autobuse prikazuje
 **sljedeća tri polaska** s odabrane stanice, uživo (kao ZET ploča na iPadu).
 

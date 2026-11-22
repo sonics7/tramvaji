@@ -1,6 +1,6 @@
 {
-  "name": "Tramvaji – red vožnje",
-  "short_name": "Tramvaji",
+  "name": "ZG Tram/Bus – polasci ZET-a",
+  "short_name": "ZG Tram/Bus",
   "description": "Sljedeći polasci ZET tramvaja i autobusa u realnom vremenu",
   "lang": "hr",
   "start_url": "./",
