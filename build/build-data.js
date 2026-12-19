@@ -97,9 +97,54 @@ async function getZip() {
   throw last;
 }
 
+// Današnji datum u Zagrebu kao YYYYMMDD
+function todayZg() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zagreb', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return p.replace(/-/g, '');
+}
+async function fetchBuf(u) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (Tramvaji-red-voznje)' }, redirect: 'follow' });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + u);
+  return Buffer.from(await r.arrayBuffer());
+}
+function feedInfo(zip) {
+  let v = '', from = '', to = '';
+  try { csv(unzip(zip, ['feed_info.txt'])['feed_info.txt'], o => { v = o.feed_version || ''; from = o.feed_start_date || ''; to = o.feed_end_date || ''; }); } catch (e) {}
+  return { v, from, to };
+}
+// ZET ponekad objavi novi vozni red unaprijed (npr. vrijedi tek za 2 dana) i on postane „latest”.
+// Tada uzimamo najnoviju stariju verziju koja vrijedi DANAS; kad dođe dan početka, noćna gradnja prelazi na novu.
+async function getValidZip() {
+  const latest = await getZip();
+  if (LOCAL_ZIP) return latest;
+  const today = todayZg(), fi = feedInfo(latest);
+  console.log('Najnoviji vozni red ' + fi.v + ' vrijedi ' + fi.from + '–' + fi.to + ', danas je ' + today);
+  if (!fi.from || fi.from <= today) return latest;
+  let list = [];
+  try {
+    const html = (await fetchBuf('https://www.zet.hr/gtfs2')).toString('utf8');
+    list = [...new Set([...html.matchAll(/gtfs-scheduled\/(scheduled-[0-9-]+\.zip)/g)].map(m => m[1]))];
+  } catch (e) { console.error('Popis verzija nedostupan: ' + e.message); }
+  const num = s => +((/(\d+)\.zip$/.exec(s) || [])[1] || 0);
+  const cur = +(fi.v || 0) || Infinity;
+  list = list.filter(s => num(s) < cur).sort((x, y) => num(y) - num(x)).slice(0, 5);
+  for (const name of list) {
+    try {
+      const z = await fetchBuf('https://www.zet.hr/gtfs-scheduled/' + name);
+      const g = feedInfo(z);
+      console.log('Provjera ' + name + ': vrijedi ' + g.from + '–' + g.to);
+      if ((!g.from || g.from <= today) && (!g.to || g.to >= today)) { console.log('→ Koristim ' + name + ' (novi ' + fi.v + ' kreće ' + fi.from + ')'); return { zip: z, next: fi }; }
+    } catch (e) { console.error(name + ': ' + e.message); }
+  }
+  console.error('Nema starije verzije koja vrijedi danas – koristim najnoviju.');
+  return latest;
+}
+
 (async function main() {
   const t0 = Date.now();
-  const f = unzip(await getZip(), ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt', 'calendar.txt', 'calendar_dates.txt', 'feed_info.txt']);
+  let got = await getValidZip(), nextFeed = null;
+  if (got && got.zip) { nextFeed = got.next; got = got.zip; }
+  const f = unzip(got, ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt', 'calendar.txt', 'calendar_dates.txt', 'feed_info.txt']);
   for (const n of ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt']) if (!f[n]) throw new Error('u zipu nema ' + n);
 
   let version = '', feedFrom = '', feedTo = '';
@@ -299,6 +344,6 @@ async function getZip() {
   fs.writeFileSync(path.join(OUT, 'lines.json'), JSON.stringify(lineList));
   fs.writeFileSync(path.join(OUT, 'services.json'), JSON.stringify(services));
   const built = new Date().toISOString();
-  fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ version: version || built.slice(0, 10), built, from: feedFrom, to: feedTo, stops: stopList.length, lines: lineList.length }));
+  fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(Object.assign({ version: version || built.slice(0, 10), built, from: feedFrom, to: feedTo, stops: stopList.length, lines: lineList.length }, nextFeed ? { next: { version: nextFeed.v, from: nextFeed.from } } : {})));
   console.log('Zapisano: ' + stopList.length + ' stanica (' + (bytes / 1e6).toFixed(1) + ' MB), ' + lineList.length + ' linija, verzija ' + version + ', ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 })().catch(e => { console.error('GREŠKA:', e.stack || e.message); process.exit(1); });
