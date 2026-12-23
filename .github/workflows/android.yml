@@ -40,7 +40,7 @@ jobs:
       - name: Provjera koda
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - name: Izgradnja APK-a
-        run: flutter build apk --release --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
+        run: flutter build apk --release --target-platform android-arm64 --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
       - name: Potpisivanje
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
