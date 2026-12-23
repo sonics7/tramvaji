@@ -1,0 +1,67 @@
+name: Android aplikacija (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ['flutter/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter/zg_trambus
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Android okvir projekta
+        run: |
+          flutter --version
+          flutter create --org hr.sonics7 --project-name zg_trambus --platforms android .
+          python3 tool/patch_android.py
+      - run: flutter pub get
+      - name: Ikona aplikacije
+        run: dart run flutter_launcher_icons
+      - name: Provjera koda
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
+      - name: Izgradnja APK-a
+        run: flutter build apk --release --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
+      - name: Potpisivanje
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk ZG-TramBus.apk
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/zg.jks"
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/zg.jks" --ks-pass env:KS_PASS --ks-key-alias zg --key-pass env:KS_PASS ZG-TramBus.apk
+            "$BT/apksigner" verify --print-certs ZG-TramBus.apk | head -4
+          else
+            echo "::warning::Nema ključa za potpis (secrets) – APK je potpisan privremenim ključem"
+          fi
+          ls -la ZG-TramBus.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: ZG Tram/Bus za Android – verzija 1.0.${{ github.run_number }}
+          make_latest: true
+          files: flutter/zg_trambus/ZG-TramBus.apk
+          body: |
+            Preuzmi **ZG-TramBus.apk** na Android mobitelu i otvori ga za instalaciju.
+            Stalna poveznica na najnoviju verziju: https://github.com/sonics7/tramvaji/releases/latest/download/ZG-TramBus.apk
