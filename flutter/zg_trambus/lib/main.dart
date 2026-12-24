@@ -320,11 +320,14 @@ class TabBarZ extends StatelessWidget {
         child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
           if (on) Positioned(top: -6, child: Container(width: 34, height: 3, decoration: const BoxDecoration(color: C.accent, borderRadius: BorderRadius.vertical(bottom: Radius.circular(3))))),
           Padding(
-            padding: const EdgeInsets.fromLTRB(2, 5, 2, 3),
+            padding: const EdgeInsets.fromLTRB(1, 5, 1, 3),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(on ? icOn : ic, size: 25, color: on ? C.accent : C.tabIdle),
               const SizedBox(height: 3),
-              Text(label, maxLines: 1, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: on ? C.accent : C.tabIdle)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: on ? C.accent : C.tabIdle)),
+              ),
             ]),
           ),
           if (badge > 0)
@@ -347,7 +350,10 @@ class TabBarZ extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // veći font u postavkama mobitela ne smije razvući izbornik (kao u web verziji)
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Container(
       decoration: const BoxDecoration(color: C.tabbar, border: Border(top: BorderSide(color: Color(0xFF263257)))),
       child: SafeArea(
         top: false,
@@ -361,6 +367,7 @@ class TabBarZ extends StatelessWidget {
             _btn(Icons.notifications_none, Icons.notifications, 'Obavijesti', false, onNews, badge: unread),
           ]),
         ),
+      ),
       ),
     );
   }
